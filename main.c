@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+//#incluse <ncurses.h>
+//#icclude <curses.h>
 
 #DEFINE DB_FILE "crono.db"
 
@@ -26,9 +28,38 @@ int callback(void *NotUsed, int argc, char **argv, char **azColName) {
     return 0; 
 }
 
-int insert_datos(sqlite3 *db){
+static void insert_datos(sqlite3 *db){
     char *err_msg = 0; 
-    char bitch; 
+    char nombre[100], frecuencia[16], fecha[16]; 
+    leer_linea("Nombre: ", nombre, sizeof nombre);
+    leer_linea("Frecuencia: ",frecuencia, sizeof frecuencia); 
+    leer_linea("Fecha: ", fecha, sizeof fecha); 
+    
+    sqlite3_stmt *st; 
+    const char *sql = "INSERT INTO equipos (nombre, frecuencia, p_fecha) VALUES (?,?,?)"
+         
+    int rc = sqllite3_exec(db, sql, callback, 0, &err_msg);
+
+      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
+    {
+        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
+        sqlite3_free(err_msg); // libera la memoria 
+        sqlite3_close(db); 
+
+        return ; //"return nothing for sadness" 
+    }
+
+    sqlite3_bind_text(st, 1, nombre, -1, SQLITE_TRANSIENT);  
+    sqlite3_bind_text(st, 1, frecuencia, -1, SQLITE_TRANSIENT);  
+    sqlite3_bind_text(st, 1, p_fecha, -1, SQLITE_TRANSIENT);
+
+    if (sqlite3_step(st) == SQLITE_DONE)
+	printf("Insertado con id = %lld\n", (long long)sqlite3_last_insert_rowid(db));
+    else
+	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db));
+
+    sqlite3_finalize(st); 
+
 } 
 
 int selectTable(sqlite3 *db){
@@ -52,7 +83,7 @@ int selectTable(sqlite3 *db){
 
 //===== creando la tabla de la base de datos =====// 
 static int crear_tabla(sqlite3 *db){
-    const char *sql = "CREATE TABLE IF NOT EXISTS equipos (ID INTENGER PRIMARY KEY, Nombre TEXT, frecuencia TEXT NOT NULL, p_fecha_mantenimiento TEXT NOT NULL);";
+    const char *sql = "CREATE TABLE IF NOT EXISTS equipos (ID INTENGER PRIMARY KEY AUTOINCREMENT, nombre TEXT, frecuencia TEXT NOT NULL, p_fecha TEXT NOT NULL);";
 
     rc = sqlite3_exec(db, sql, 0, 0, &err_msg);
     
@@ -86,7 +117,14 @@ int main(int argc, char *argv[])
         selectTable(db); 
     }
 
-    insert_datos(db); 
+    
+    printf("\n=====MENU=====\n
+	    1) crear"); 
+    int op = leer_entero("Opcion: ")
+    switch (op) {
+	case 1: insert_datos(db);
+	default: printf("Opcion no valida. \n")
+    }    
 
     sqlite3_close(db); 
     return 0; 
