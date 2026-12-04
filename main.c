@@ -5,10 +5,10 @@
 //#incluse <ncurses.h>
 //#icclude <curses.h>
 
-#DEFINE DB_FILE "crono.db"
+#define DB_FILE "crono.db"
 
 // unas vainas que no entiendo 
-static void leer_lineas(const char *msg, char *buf, size_t n){
+static void leer_linea(const char *msg, char *buf, size_t n){
     printf("%s", msg);
     fflush(stdout); 
     if (!fgets(buf, (int)n, stdin)) {buf[0] = '\0'; return; }
@@ -36,22 +36,16 @@ static void insert_datos(sqlite3 *db){
     leer_linea("Fecha: ", fecha, sizeof fecha); 
     
     sqlite3_stmt *st; 
-    const char *sql = "INSERT INTO equipos (nombre, frecuencia, p_fecha) VALUES (?,?,?)"
+    const char *sql = "INSERT INTO equipos (nombre, frecuencia, p_fecha) VALUES (?,?,?)";
          
-    int rc = sqllite3_exec(db, sql, callback, 0, &err_msg);
-
-      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
-    {
-        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
-        sqlite3_free(err_msg); // libera la memoria 
-        sqlite3_close(db); 
-
-        return ; //"return nothing for sadness" 
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
+	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
+	return; 
     }
 
     sqlite3_bind_text(st, 1, nombre, -1, SQLITE_TRANSIENT);  
-    sqlite3_bind_text(st, 1, frecuencia, -1, SQLITE_TRANSIENT);  
-    sqlite3_bind_text(st, 1, p_fecha, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, frecuencia, -1, SQLITE_TRANSIENT);  
+    sqlite3_bind_text(st, 3, fecha, -1, SQLITE_TRANSIENT);
 
     if (sqlite3_step(st) == SQLITE_DONE)
 	printf("Insertado con id = %lld\n", (long long)sqlite3_last_insert_rowid(db));
@@ -66,7 +60,7 @@ int selectTable(sqlite3 *db){
     char *err_msg = 0; 
     char *sql = "SELECT * FROM equipos;"; 
 
-    int rc = sqllite3_exec(db, sql, callback, 0, &err_msg);
+    int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
 
       if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
     {
@@ -83,9 +77,10 @@ int selectTable(sqlite3 *db){
 
 //===== creando la tabla de la base de datos =====// 
 static int crear_tabla(sqlite3 *db){
-    const char *sql = "CREATE TABLE IF NOT EXISTS equipos (ID INTENGER PRIMARY KEY AUTOINCREMENT, nombre TEXT, frecuencia TEXT NOT NULL, p_fecha TEXT NOT NULL);";
+    const char *sql = "CREATE TABLE IF NOT EXISTS equipos (ID INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT, frecuencia TEXT NOT NULL, p_fecha TEXT NOT NULL);";
+    char *err_msg = 0; 
 
-    rc = sqlite3_exec(db, sql, 0, 0, &err_msg);
+     int rc = sqlite3_exec(db, sql, 0, 0, &err_msg);
     
      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
     {
@@ -117,13 +112,12 @@ int main(int argc, char *argv[])
         selectTable(db); 
     }
 
-    
-    printf("\n=====MENU=====\n
-	    1) crear"); 
-    int op = leer_entero("Opcion: ")
+    crear_tabla(db); 
+    printf("\n=====MENU=====\n1) crear"); 
+    int op = leer_entero("Opcion: ");
     switch (op) {
-	case 1: insert_datos(db);
-	default: printf("Opcion no valida. \n")
+	case 1: insert_datos(db); break; 
+	default: printf("Opcion no valida. \n");
     }    
 
     sqlite3_close(db); 
