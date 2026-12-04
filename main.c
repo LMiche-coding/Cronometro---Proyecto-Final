@@ -18,12 +18,11 @@
    * @Pass/ Fail criteria:  none.
 *****************************************************************************/
 
-
-
 #include "sqlite3.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <conio.h>
 //#incluse <ncurses.h>
 //#icclude <curses.h>
 
@@ -194,7 +193,7 @@ static void actualizar_equipo(sqlite3 *db){
 
 // SELECCIONAR TABLA
 
-int selectTable(sqlite3 *db){
+int select_equipos(sqlite3 *db){
     char *err_msg = 0; 
     char *sql = "SELECT * FROM equipos;"; 
 
@@ -212,12 +211,66 @@ int selectTable(sqlite3 *db){
     return 0; 
 }
 
-// fechas calculaciones fechiles 
+int select_tecnicos(sqlite3 *db){
+    char *err_msg = 0; 
+    char *sql = "SELECT * FROM tecnico;"; 
+
+    int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
+
+      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
+    {
+        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
+        sqlite3_free(err_msg); // libera la memoria 
+        sqlite3_close(db); 
+
+        return 1; //"return one for sadness" 
+    }
+
+    return 0; 
+    
+}
+
+int select_registros(sqlite3 *db){
+    char *err_msg = 0; 
+    char *sql = "SELECT * FROM registros;"; 
+
+    int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
+
+      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
+    {
+        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
+        sqlite3_free(err_msg); // libera la memoria 
+        sqlite3_close(db); 
+
+        return 1; //"return one for sadness" 
+    }
+
+    return 0; 
+
+}
+
+// funcion para a;adir las fechas correspondientes de mantenimiento
 
 int calcular_fechas(){
     int holi; 
 }
 
+//====================    MENUS     ====================
+
+void func_equipos(){
+    int op = leer_entero("\nOpcion: ")
+    
+    switch(op){
+	case 1: print("insertar") ; break; 
+	case 2: print("actualizar") ; break;
+	case 3: print("seleccionar"); break; 
+	case 4: print("eliminar"); break; 
+    }
+}
+
+void func_tecnicos(){
+
+}
 
 //==================== FUNCION MAIN ====================
 
@@ -237,16 +290,14 @@ int main(int argc, char *argv[])
         return 1; //"return one for sadness" 
     }
 
-    if (argc > 1 && strcmp(argv[1], "-s") == 0) {
-        selectTable(db); 
-    }
-
     crear_tabla(db); 
     printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros"); 
     int op = leer_entero("\nOpcion: ");
-    switch (op) {
-	case 1: insert_datos(db); break; 
-	case 2: insert_tec(db); break;
+	
+    switch(op) {
+	case 1: func_equipos(db); break; 
+	case 2: func_tecnicos(db); break;
+	case 3: select_registros(db); break; 
 	default: printf("Opcion no valida. \n");
     }    
 
