@@ -22,9 +22,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <conio.h>
-//#incluse <ncurses.h>
-//#icclude <curses.h>
+#include <ncurses.h>
+#include <curses.h>
 
 #define DB_FILE "crono.db"
 
@@ -67,11 +66,14 @@ static int crear_tabla(sqlite3 *db){
     "FOREIGN KEY (tec_id) REFERENCES tecnico(id)"
     ");"
 
-    "CREATE TABLE IF NOT EXISTS registros ("
-    "id 	INTEGER PRIMARY KEY AUTOINCREMENT,"
-    "equipo_id 	INTEGER NOT NULL,"
-    "fecha	TEXT NOT NULL,"
-    "FOREIGN KEY (equipo_id) REFERENCES equipos(id)"
+    "CREATE TABLE IF NOT EXISTS historial ("
+    "id 	INTEGER,"
+    "nombre 	TEXT," 
+    "frecuencia TEXT,"
+    "p_fecha 	TEXT,"
+    "tec_id	INTEGER,"
+    "nombre 	TEXT," 
+    "apellido 	TEXT"
     ");";     
 
     char *err_msg = 0; 
@@ -151,18 +153,21 @@ static void actualizar_tec(sqlite3 *db){
     leer_linea("Nuevo nombre: ", nombre, sizeof nombre);
     leer_linea("Nuevo apellido: ",apellido, sizeof apellido); 
 
-    sqlite3_stmt *st; 
-    sqlite3_prepare_v2()(db, "UPDATE tecnico SET nombre = ?, apellido = ? WHERE id = ?;", -1, &st, NULL);
+    sqlite3_stmt *st;
+    
+    sqlite3_prepare_v2(db, "UPDATE tecnico SET nombre = ?, apellido = ? WHERE id = ?;", -1, &st, NULL);
     
     sqlite3_bind_text(st, 1, nombre, -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, apellido, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(st, 3, id); 
 
     if (sqlite3_step(st) != SQLITE_DONE)
 	fprintf(stderr, "X Error: %s\n", sqlite3_errmsg(db)); 
     else if (sqlite3_changes(db) == 0)
 	printf("No existe un tecnico con id %d.\n", id);
     else
-	printf("Registro %d actualizado correctamente"); 
+	printf("Registro %d actualizado correctamente \n", id); 
+    sqlite3_finalize(st); 
 }
 
 static void actualizar_equipo(sqlite3 *db){
@@ -175,19 +180,21 @@ static void actualizar_equipo(sqlite3 *db){
     int tec_id = leer_entero("Id del tecnico: ");
 
     sqlite3_stmt *st; 
-    sqlite3_prepare_v2()(db, "UPDATE equipos SET nombre = ?, frecuencia = ?, p_fecha = ?, tec_id = ? WHERE id = ?;", -1, &st, NULL);
+    sqlite3_prepare_v2(db, "UPDATE equipos SET nombre = ?, frecuencia = ?, p_fecha = ?, tec_id = ? WHERE id = ?;", -1, &st, NULL);
     
     sqlite3_bind_text(st, 1, nombre, -1, SQLITE_TRANSIENT);  
     sqlite3_bind_text(st, 2, frecuencia, -1, SQLITE_TRANSIENT);  
     sqlite3_bind_text(st, 3, fecha, -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(st, 4, tec_id);
-    
+    sqlite3_bind_int(st, 5, id); 
+
     if (sqlite3_step(st) != SQLITE_DONE)
 	fprintf(stderr, "X Error: %s\n", sqlite3_errmsg(db)); 
     else if (sqlite3_changes(db) == 0)
 	printf("No existe un tecnico con id %d.\n", id);
     else
-	printf("Registro %d actualizado correctamente"); 
+	printf("Registro %d actualizado correctamente", id); 
+    sqlite3_finalize(st); 
 }
 
 
@@ -217,8 +224,7 @@ int select_tecnicos(sqlite3 *db){
 
     int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
 
-      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
-    {
+    if (rc != SQLITE_OK){
         fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
         sqlite3_free(err_msg); // libera la memoria 
         sqlite3_close(db); 
@@ -249,6 +255,38 @@ int select_registros(sqlite3 *db){
 
 }
 
+// ELIMINAR TABLAS
+
+static void eliminar_equipos(sqlite3 *db){
+    int id = leer_entero("ID a eliminar: "); 
+    sqlite3_stmt *st; 
+    sqlite3_prepare_v2(db, "DELETE FROM equipos WHERE id = ?", -1, &st, NULL);
+    
+    if (sqlite3_step(st) != SQLITE_DONE)
+	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db)); 
+    else if (sqlite3_changes(db) == 0)
+	printf("No existe un equipo con ese id %d.\n", id);
+    else
+	printf("REGISTRO %d ELIMINADO.\n", id);
+    sqlite3_finalize(st); 
+    
+
+}
+
+static void eliminar_tecnico(sqlite3 *db){
+    int id = leer_entero("ID a eliminar: "); 
+    sqlite3_stmt *st; 
+    sqlite3_prepare_v2(db, "DELETE FROM tecnico WHERE id = ?", -1, &st, NULL);
+    
+    if (sqlite3_step(st) != SQLITE_DONE)
+	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db)); 
+    else if (sqlite3_changes(db) == 0)
+	printf("No existe un equipo con ese id %d.\n", id);
+    else
+	printf("REGISTRO %d ELIMINADO.\n", id);
+    sqlite3_finalize(st); 
+} 
+
 // funcion para a;adir las fechas correspondientes de mantenimiento
 
 int calcular_fechas(){
@@ -257,18 +295,39 @@ int calcular_fechas(){
 
 //====================    MENUS     ====================
 
-void func_equipos(){
+void func_equipos(sqlite3 *db){
+    printf("\n=====MENU=====\n1)" 
+	"1) innsertar 2) actualizar 3) registros\n"
+	"4) eliminar 0) salir \n");
+
     int op = leer_entero("\nOpcion: ")
-    
+
     switch(op){
-	case 1: print("insertar") ; break; 
-	case 2: print("actualizar") ; break;
-	case 3: print("seleccionar"); break; 
-	case 4: print("eliminar"); break; 
+	case 1: print("\ninsertar\n");  insert_datos(db); break; 
+	case 2: print("\nactualizar\n"); actualizar_equipos(db) ; break;
+	case 3: print("\nREGISTROS\n"); select_equipos(db); break; 
+	case 4: print("\neliminar\n"); break;
+	case 0: print("\nSALIR...\n"); return 0; break;
+	default: printf("Opcion no valida. \n"); break; 
+	
     }
 }
 
-void func_tecnicos(){
+void func_tecnicos(sqlite3 *db){ 
+    int op = leer_entero("\nOpcion: ")
+    
+    printf("\n=====MENU=====\n1)" 
+	"1) innsertar 2) actualizar 3) registros\n"
+	"4) eliminar 0) salir \n");
+
+    switch(op){
+	case 1: print("insertar");  insert_tec(db); break; 
+	case 2: print("actualizar"); actualizar_tec(db) ; break;
+	case 3: print("seleccionar"); select_tecnicos(db); break; 
+	case 4: print("eliminar"); break;
+	case 0: print("\nSALIR...\n"); return 0; break;
+	default: printf("Opcion no valida. \n"); break; 
+    }
 
 }
 
@@ -298,7 +357,7 @@ int main(int argc, char *argv[])
 	case 1: func_equipos(db); break; 
 	case 2: func_tecnicos(db); break;
 	case 3: select_registros(db); break; 
-	default: printf("Opcion no valida. \n");
+	default: printf("Opcion no valida. \n"); break; 
     }    
 
     sqlite3_close(db); 
