@@ -44,9 +44,6 @@ static int leer_entero(const char *msg) {
 
 // base de datos  
 
-int callback(void *NotUsed, int argc, char **argv, char **azColName) {
-    return 0; 
-}
 
 // creando tablas tecnico y equipos 
 static int crear_tabla(sqlite3 *db){
@@ -61,7 +58,8 @@ static int crear_tabla(sqlite3 *db){
     "id 	INTEGER PRIMARY KEY AUTOINCREMENT,"
     "nombre 	TEXT," 
     "frecuencia TEXT NOT NULL,"
-    "p_fecha 	TEXT NOT NULL,"
+    "fecha 	TEXT NOT NULL,"
+    "p_fecha	TEXT NOT NULL,"
     "tec_id	INTEGER NOT NULL,"
     "FOREIGN KEY (tec_id) REFERENCES tecnico(id)"
     ");"
@@ -95,7 +93,7 @@ static int crear_tabla(sqlite3 *db){
 static void insert_datos(sqlite3 *db){
     char nombre[100], frecuencia[16], fecha[16]; 
     leer_linea("Nombre: ", nombre, sizeof nombre);
-    leer_linea("Frecuencia: ",frecuencia, sizeof frecuencia); 
+    leer_linea("cada cuantos dias?: ",frecuencia, sizeof frecuencia); 
     leer_linea("Fecha: ", fecha, sizeof fecha); 
     int tec_id = leer_entero("Id del tecnico: ");     
 
@@ -201,58 +199,69 @@ static void actualizar_equipo(sqlite3 *db){
 // SELECCIONAR TABLA
 
 int select_equipos(sqlite3 *db){
-    char *err_msg = 0; 
-    char *sql = "SELECT * FROM equipos;"; 
-
-    int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
-
-      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
-    {
-        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
-        sqlite3_free(err_msg); // libera la memoria 
-        sqlite3_close(db); 
-
-        return 1; //"return one for sadness" 
+    sqlite3_stmt *st; 
+    const char *sql = "SELECT * from equipos INNER JOIN tecnico ON tecnico.id = equipos.tec_id";
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
+	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
+	return;         
     }
 
-    return 0; 
+    printf("\n%-4s %-5 %-5 %-5 %-5 %-5 %-5 %-5", "ID", "NOMBRE", "FRECUENCIA", "FECHA", "PROXIMA FECHA", "ID TECNICO", "NOMBRE TEC", "APELLIDO TEC");
+    printf("=================================================================\n");
+    int filas = 0; 
+    while (sqlite3_step(st) == SQLITE_ROW){
+	const unsigned char *correo = sqlite3_column_text(st, 3); 
+	printf("%-4s %-5 %-5 %-5 %-5 %-5 %-5 %-5\n", 
+	    sqlite3_column_int (st, 0),
+	    (const char *)sqlite3_column_text(st,1),
+	    sqlite3_column_int(st,2));
+	filas++; 
+	    
+    }
 }
 
 int select_tecnicos(sqlite3 *db){
-    char *err_msg = 0; 
-    char *sql = "SELECT * FROM tecnico;"; 
-
-    int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
-
-    if (rc != SQLITE_OK){
-        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
-        sqlite3_free(err_msg); // libera la memoria 
-        sqlite3_close(db); 
-
-        return 1; //"return one for sadness" 
+    sqlite3_stmt *st; 
+    const char *sql = "SELECT * from tecnico";
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
+	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
+	return;         
     }
 
-    return 0; 
-    
+    printf("\n%-4s %-5 %-5", "ID", "NOMBRE", "APELLIDO");
+    printf("=================================================================\n");
+    int filas = 0; 
+    while (sqlite3_step(st) == SQLITE_ROW){
+	const unsigned char *correo = sqlite3_column_text(st, 3); 
+	printf("%-4s %-5 %-5\n", 
+	    sqlite3_column_int (st, 0),
+	    (const char *)sqlite3_column_text(st,1),
+	    sqlite3_column_int(st,2));
+	filas++; 
+	    
+    }
 }
 
-int select_registros(sqlite3 *db){
-    char *err_msg = 0; 
-    char *sql = "SELECT * FROM registros;"; 
-
-    int rc = sqlite3_exec(db, sql, callback, 0, &err_msg);
-
-      if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
-    {
-        fprintf(stderr, "SQL ERROR: %s\n", &err_msg); 
-        sqlite3_free(err_msg); // libera la memoria 
-        sqlite3_close(db); 
-
-        return 1; //"return one for sadness" 
+int select_registros(sqlite3 *db){ 
+    sqlite3_stmt *st; 
+    const char *sql = "SELECT * from registros";
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
+	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
+	return;         
     }
 
-    return 0; 
-
+    printf("\n%-4s %-5 %-5 %-5 %-5 %-5 %-5 %-5", "ID", "NOMBRE", "FRECUENCIA", "FECHA", "PROXIMA FECHA", "ID TECNICO", "NOMBRE TEC", "APELLIDO TEC");
+    printf("=================================================================\n");
+    int filas = 0; 
+    while (sqlite3_step(st) == SQLITE_ROW){
+	const unsigned char *correo = sqlite3_column_text(st, 3); 
+	printf("%-4s %-5 %-5 %-5 %-5 %-5 %-5 %-5\n", 
+	    sqlite3_column_int (st, 0),
+	    (const char *)sqlite3_column_text(st,1),
+	    sqlite3_column_int(st,2));
+	filas++; 
+	    
+    }
 }
 
 // ELIMINAR TABLAS
@@ -295,37 +304,36 @@ int calcular_fechas(){
 
 //====================    MENUS     ====================
 
-void func_equipos(sqlite3 *db){
+int func_equipos(sqlite3 *db){
     printf("\n=====MENU=====\n1)" 
 	"1) innsertar 2) actualizar 3) registros\n"
 	"4) eliminar 0) salir \n");
 
-    int op = leer_entero("\nOpcion: ")
+    int op = leer_entero("\nOpcion: ");
 
     switch(op){
-	case 1: print("\ninsertar\n");  insert_datos(db); break; 
-	case 2: print("\nactualizar\n"); actualizar_equipos(db) ; break;
-	case 3: print("\nREGISTROS\n"); select_equipos(db); break; 
-	case 4: print("\neliminar\n"); break;
-	case 0: print("\nSALIR...\n"); return 0; break;
+	case 1: printf("\ninsertar\n");  insert_datos(db); break; 
+	case 2: printf("\nactualizar\n"); actualizar_equipo(db) ; break;
+	case 3: printf("\nREGISTROS\n"); select_equipos(db); break; 
+	case 4: printf("\neliminar\n"); break;
+	case 0: printf("\nSALIR...\n"); return 0; break;
 	default: printf("Opcion no valida. \n"); break; 
 	
     }
 }
 
-void func_tecnicos(sqlite3 *db){ 
-    int op = leer_entero("\nOpcion: ")
-    
+int func_tecnicos(sqlite3 *db){ 
     printf("\n=====MENU=====\n1)" 
 	"1) innsertar 2) actualizar 3) registros\n"
 	"4) eliminar 0) salir \n");
 
+    int op = leer_entero("\nOpcion: "); 
     switch(op){
-	case 1: print("insertar");  insert_tec(db); break; 
-	case 2: print("actualizar"); actualizar_tec(db) ; break;
-	case 3: print("seleccionar"); select_tecnicos(db); break; 
-	case 4: print("eliminar"); break;
-	case 0: print("\nSALIR...\n"); return 0; break;
+	case 1: printf("insertar");  insert_tec(db); break; 
+	case 2: printf("actualizar"); actualizar_tec(db) ; break;
+	case 3: printf("seleccionar"); select_tecnicos(db); break; 
+	case 4: printf("eliminar"); break;
+	case 0: printf("\nSALIR...\n"); return 0; break;
 	default: printf("Opcion no valida. \n"); break; 
     }
 
