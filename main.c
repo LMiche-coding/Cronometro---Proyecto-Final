@@ -64,19 +64,43 @@ static int crear_tabla(sqlite3 *db){
     "frecuencia TEXT NOT NULL,"
     "fecha 	TEXT NOT NULL,"
     "p_fecha	TEXT NOT NULL,"
-    "tec_id	INTEGER NOT NULL,"
+    "tec_id	INTEGER,"
     "FOREIGN KEY (tec_id) REFERENCES tecnico(id)"
     ");"
 
     "CREATE TABLE IF NOT EXISTS historial ("
     "id 	INTEGER,"
-    "nombre 	TEXT," 
+    "nombre_equipo 	TEXT," 
     "frecuencia TEXT,"
     "p_fecha 	TEXT,"
     "tec_id	INTEGER,"
     "nombre_tec 	TEXT," 
-    "apellido 	TEXT"
-    ");";     
+    "apellido_tec 	TEXT,"
+    "accion 	TEXT,"
+    "fecha_cambio TEXT DEFAULT CURRENT_TIMESTAMP"
+    ");"
+
+    "CREATE TRIGGER IF NOT EXISTS trg_equipos_ins AFTER INSERT ON equipos BEGIN "
+        "  INSERT INTO historial(id,nombre_equipo,frecuencia,p_fecha,tec_id,nombre_tec,apellido_tec,accion) "
+        "  VALUES(NEW.id,NEW.nombre,NEW.frecuencia,NEW.p_fecha,NEW.tec_id,"
+        "    (SELECT nombre FROM tecnico WHERE id=NEW.tec_id),"
+        "    (SELECT apellido FROM tecnico WHERE id=NEW.tec_id),'INSERT'); "
+        "END;"
+
+        "CREATE TRIGGER IF NOT EXISTS trg_equipos_upd AFTER UPDATE ON equipos BEGIN "
+        "  INSERT INTO historial(id,nombre_equipo,frecuencia,p_fecha,tec_id,nombre_tec,apellido_tec,accion) "
+        "  VALUES(NEW.id,NEW.nombre,NEW.frecuencia,NEW.p_fecha,NEW.tec_id,"
+        "    (SELECT nombre FROM tecnico WHERE id=NEW.tec_id),"
+        "    (SELECT apellido FROM tecnico WHERE id=NEW.tec_id),'UPDATE'); "
+        "END;"
+
+        "CREATE TRIGGER IF NOT EXISTS trg_equipos_del AFTER DELETE ON equipos BEGIN "
+        "  INSERT INTO historial(id,nombre_equipo,frecuencia,p_fecha,tec_id,nombre_tec,apellido_tec,accion) "
+        "  VALUES(OLD.id,OLD.nombre,OLD.frecuencia,OLD.p_fecha,OLD.tec_id,"
+        "    (SELECT nombre FROM tecnico WHERE id=OLD.tec_id),"
+        "    (SELECT apellido FROM tecnico WHERE id=OLD.tec_id),'DELETE'); "
+        "END;"
+    ;     
 
     char *err_msg = 0; 
 
@@ -99,7 +123,7 @@ static int crear_tabla(sqlite3 *db){
 static int ejecutar_id(sqlite3 *db, const char *sql, int id){
     sqlite3_stmt *st; 
     if (sqlite3_prepare_v2(db,sql,-1,&st, NULL) != SQLITE_OK){
-	fprintf(stderr, "prepare: %s\n", sqlite_errmsg(db));
+	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db));
 	return -1; // for sadness
     }
 	
@@ -109,7 +133,7 @@ static int ejecutar_id(sqlite3 *db, const char *sql, int id){
     sqlite3_finalize(st);
     
     if (rc != SQLITE_DONE){
-	fprint(stderr, "step: %s\n", sqlite3_errmsg(db)); 
+	fprintf(stderr, "step: %s\n", sqlite3_errmsg(db)); 
 	return -1; 
     }
     return cambios; 
@@ -119,14 +143,22 @@ static int ejecutar_id(sqlite3 *db, const char *sql, int id){
 // INSERTAR DATOS EN LAS TABLAS TECNICO y EQUIPOS
 
 static void insert_datos(sqlite3 *db){
-    char nombre[100], fecha[16], p_fecha[16]; 
+    char nombre[100], fecha[16]; 
     leer_linea("Nombre: ", nombre, sizeof nombre);
     int frecuencia = leer_entero("cada cuantos dias?: "); 
     leer_linea("Fecha: ", fecha, sizeof fecha); 
     int tec_id = leer_entero("Id del tecnico: ");     
 
+
+    if (frecuencia <= 0){
+	fprintf(stderr, "La frecuencia debe ser mayor que 0.\n");
+	return; 
+    }
+
     sqlite3_stmt *st; 
-    const char *sql = "INSERT INTO equipos (nombre, frecuencia, fecha, p_fecha, tec_id) VALUES (?,?,?,?,?);";
+    const char *sql = "INSERT INTO equipos (nombre, frecuencia, fecha, p_fecha, tec_id)" 
+    "SELECT ?1, ?2, date(?3), date(?3, '+' || ?2 || 'days'), ?4;"
+    "WHERE date(?3) IS NOT NULL;";
          
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
 	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
@@ -136,13 +168,14 @@ static void insert_datos(sqlite3 *db){
     sqlite3_bind_text(st, 1, nombre, -1, SQLITE_TRANSIENT);  
     sqlite3_bind_int(st, 2, frecuencia);  
     sqlite3_bind_text(st, 3, fecha, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(st, 4, fecha, -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(st,54, tec_id);
 
     if (sqlite3_step(st) == SQLITE_DONE)
-	printf("Insertado con id = %lld\n", (long long)sqlite3_last_insert_rowid(db));
-    else
 	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db));
+    else if (sqlite3_changes(db) == 0)
+	fprintf(stderr, "FORMATO INCORRECTO. USA AAAA-MM-DD");
+    else
+	printf("Insertado con id = %lld\n", (long long)sqlite3_last_insert_rowid(db)); 
 
     sqlite3_finalize(st); 
 }
@@ -256,7 +289,8 @@ void select_equipos(sqlite3 *db){
                sqlite3_column_int(st, 5),
                txt(st, 6),
                txt(st, 7));
-        filas++; 
+        filas++;
+    }
 
     if (filas == 0) printf("(tabla vacia) \n"); 
     sqlite3_finalize(st); 
@@ -292,7 +326,7 @@ void select_registros(sqlite3 *db) {
     const char *sql = "SELECT id, nombre_equipo, frecuencia, p_fecha,"
     "	tec_id, nombre_tec, apellido_tec FROM historial"; 
 
-    if (sqlite3_prepare_v3(db, sql, -1, &st, NULL) != SQLITE_OK){
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
 	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db));
 	return; 
     }
@@ -321,6 +355,38 @@ void select_registros(sqlite3 *db) {
 
 }
 
+void select_proximos(sqlite3 *db){
+    sqlite3_stmt *st; 
+    const char *sql = 
+	"SELECT e.id, e.nombre, e.p_fecha,"
+	"    CAST(julianday(e.pfecha) - julianday(date('now','localtime')) AS INTEGER),"
+    "	t.nombre, t.apellido"
+    "FROM equipos e LEFT JOIN tecnico t on t.id = e.tec_id"
+    "ORDER BY e.p_fecha ASC LIMIT?;";
+
+    if(sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
+	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
+	return; 
+    }
+
+    sqlite3_bind_int(st,1,10); 
+    
+    printf("\n%-4s %-20s %-12s %-6s %-15s %-15s\n",
+           "ID", "EQUIPO", "PROX. FECHA", "DIAS", "TECNICO", "APELLIDO");
+    printf("--------------------------------------------------------------------------\n");
+
+    int filas = 0;
+    while (sqlite3_step(st) == SQLITE_ROW) {
+        int dias = sqlite3_column_int(st, 3);
+        printf("%-4d %-20s %-12s %-6d %-15s %-15s%s\n",
+               sqlite3_column_int(st, 0), txt(st, 1), txt(st, 2), dias,
+               txt(st, 4), txt(st, 5), dias < 0 ? "  VENCIDO" : "");
+        filas++;
+    }
+    if (filas == 0)printf("sin equipos\n");
+    sqlite3_finalize(st);
+
+}
 
 
 // ELIMINAR TABLAS
@@ -328,7 +394,13 @@ void select_registros(sqlite3 *db) {
 static void eliminar_equipos(sqlite3 *db){
     int id = leer_entero("ID a eliminar: "); 
     sqlite3_stmt *st; 
-    sqlite3_prepare_v2(db, "DELETE FROM equipos WHERE id = ?", -1, &st, NULL);
+    if (sqlite3_prepare_v2(db, "DELETE FROM equipos WHERE id = ?", -1, &st, NULL) != SQLITE_OK){
+	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db));
+	return; 
+    };
+
+    sqlite3_bind_int(st,1,id); 
+    
     
     if (sqlite3_step(st) != SQLITE_DONE)
 	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db)); 
