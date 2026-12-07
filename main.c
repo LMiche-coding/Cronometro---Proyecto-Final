@@ -157,7 +157,7 @@ static void insert_datos(sqlite3 *db){
 
     sqlite3_stmt *st; 
     const char *sql = "INSERT INTO equipos (nombre, frecuencia, fecha, p_fecha, tec_id)" 
-    "SELECT ?1, ?2, date(?3), date(?3, '+' || ?2 || 'days'), ?4;"
+    "SELECT ?1, ?2, date(?3), date(?3, '+' || ?2 || ' days'), ?4"
     "WHERE date(?3) IS NOT NULL;";
          
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
@@ -168,9 +168,9 @@ static void insert_datos(sqlite3 *db){
     sqlite3_bind_text(st, 1, nombre, -1, SQLITE_TRANSIENT);  
     sqlite3_bind_int(st, 2, frecuencia);  
     sqlite3_bind_text(st, 3, fecha, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int(st,54, tec_id);
+    sqlite3_bind_int(st,4, tec_id);
 
-    if (sqlite3_step(st) == SQLITE_DONE)
+    if (sqlite3_step(st) != SQLITE_DONE)
 	fprintf(stderr, "ERROR: %s\n", sqlite3_errmsg(db));
     else if (sqlite3_changes(db) == 0)
 	fprintf(stderr, "FORMATO INCORRECTO. USA AAAA-MM-DD");
@@ -263,7 +263,7 @@ static void actualizar_equipo(sqlite3 *db){
 void select_equipos(sqlite3 *db){
     sqlite3_stmt *st;
     const char *sql =
-        "SELECT e.id, e.nombre, e.frecuencia, e.fecha, e.proxima_fecha, "
+        "SELECT e.id, e.nombre, e.frecuencia, e.fecha, e.p_fecha, "
         "       t.id, t.nombre, t.apellido "
         "FROM equipos e "
         "INNER JOIN tecnico t ON t.id = e.tec_id";
@@ -359,10 +359,10 @@ void select_proximos(sqlite3 *db){
     sqlite3_stmt *st; 
     const char *sql = 
 	"SELECT e.id, e.nombre, e.p_fecha,"
-	"    CAST(julianday(e.pfecha) - julianday(date('now','localtime')) AS INTEGER),"
+	"    CAST(julianday(e.p_fecha) - julianday(date('now','localtime')) AS INTEGER),"
     "	t.nombre, t.apellido"
-    "FROM equipos e LEFT JOIN tecnico t on t.id = e.tec_id"
-    "ORDER BY e.p_fecha ASC LIMIT?;";
+    " FROM equipos e LEFT JOIN tecnico t on t.id = e.tec_id"
+    " ORDER BY e.p_fecha ASC LIMIT?;";
 
     if(sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK){
 	fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); 
@@ -426,14 +426,14 @@ static void eliminar_tecnico(sqlite3 *db){
     if (ejecutar_id(db,
             "INSERT INTO historial(id, nombre_equipo, frecuencia, p_fecha, "
             "tec_id, nombre_tec, apellido_tec) "
-            "SELECT e.id, e.nombre, e.frecuencia, e.proxima_fecha, "
+            "SELECT e.id, e.nombre, e.frecuencia, e.p_fecha, "
             "       t.id, t.nombre, t.apellido "
             "FROM equipos e JOIN tecnico t ON t.id = e.tec_id "
             "WHERE t.id = ?;", id) < 0) goto fallo;
 
     // actualizar la tabla equipos para que no interfiera cuando se borre el tecnico 
 
-    if (ejecutar_id(db, "UPDATE equipos SET tec_id = 0 WHERE tec_id = ?;", id) < 0) goto fallo; 
+    if (ejecutar_id(db, "UPDATE equipos SET tec_id = NULL WHERE tec_id = ?;", id) < 0) goto fallo; 
 
     // borrar el tecnico
 
@@ -469,8 +469,8 @@ int func_equipos(sqlite3 *db){
 	case 1: printf("\ninsertar\n");  insert_datos(db); break; 
 	case 2: printf("\nactualizar\n"); actualizar_equipo(db) ; break;
 	case 3: printf("\nREGISTROS\n"); select_equipos(db); break; 
-	case 4: printf("\neliminar\n"); break;
-	case 0: printf("\nSALIR...\n"); eliminar_equipos(db); break;
+	case 4: printf("\neliminar\n"); eliminar_equipos(db); break; 
+	case 0: printf("\nSALIR...\n"); return 0; break;
 	default: printf("Opcion no valida. \n"); break; 
     }
 
@@ -514,13 +514,14 @@ int main()
     }
 
     crear_tabla(db); 
-    printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros"); 
+    printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros\n4) proximos"); 
     int op = leer_entero("\nOpcion: ");
 	
     switch(op) {
 	case 1: func_equipos(db); break; 
 	case 2: func_tecnicos(db); break;
 	case 3: select_registros(db); break; 
+	case 4: select_proximos(db); break; 
 	default: printf("Opcion no valida. \n"); break; 
     }    
 
