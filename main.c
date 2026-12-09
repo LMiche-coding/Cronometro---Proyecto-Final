@@ -459,38 +459,43 @@ static void eliminar_tecnico(sqlite3 *db){
 //====================    MENUS     ====================
 
 int func_equipos(sqlite3 *db){
-    printf("\n=====MENU=====\n1)" 
-	"1) innsertar 2) actualizar 3) registros\n"
+   
+    int op = -1; 
+    do {
+    printf("\n=====MENU=====\n" 
+	"1) insertar 2) actualizar 3) registros\n"
 	"4) eliminar 0) salir \n");
 
-    int op = leer_entero("\nOpcion: ");
-
-    switch(op){
-	case 1: printf("\ninsertar\n");  insert_datos(db); break; 
-	case 2: printf("\nactualizar\n"); actualizar_equipo(db) ; break;
-	case 3: printf("\nREGISTROS\n"); select_equipos(db); break; 
-	case 4: printf("\neliminar\n"); eliminar_equipos(db); break; 
-	case 0: printf("\nSALIR...\n"); return 0; break;
-	default: printf("Opcion no valida. \n"); break; 
-    }
+     op = leer_entero("\nOpcion: ");
+	switch(op){
+	    case 1: printf("\ninsertar\n");  insert_datos(db); break; 
+	    case 2: printf("\nactualizar\n"); actualizar_equipo(db) ; break;
+	    case 3: printf("\nREGISTROS\n"); select_equipos(db); break; 
+	    case 4: printf("\neliminar\n"); eliminar_equipos(db); break; 
+	    case 0: printf("\nSALIR...\n"); return 0; break;
+	    default: printf("Opcion no valida. \n"); break; 
+	}} while (op != 0);  
 
     return 0; 
 }
 
-int func_tecnicos(sqlite3 *db){ 
-    printf("\n=====MENU=====\n1)" 
-	"1) innsertar 2) actualizar 3) registros\n"
+int func_tecnicos(sqlite3 *db){
+    int op = -1; 
+    do {
+    printf("\n=====MENU=====\n" 
+	"1) insertar 2) actualizar 3) registros\n"
 	"4) eliminar 0) salir \n");
 
-    int op = leer_entero("\nOpcion: "); 
-    switch(op){
-	case 1: printf("insertar");  insert_tec(db); break; 
-	case 2: printf("actualizar"); actualizar_tec(db) ; break;
-	case 3: printf("seleccionar"); select_tecnicos(db); break; 
-	case 4: printf("eliminar"); eliminar_tecnico(db); break; 
-	case 0: printf("\nSALIR...\n"); return 0; break;
-	default: printf("Opcion no valida. \n"); break; 
-    }
+    op = leer_entero("\nOpcion: "); 
+	switch(op){
+	    case 1: printf("insertar");  insert_tec(db); break; 
+	    case 2: printf("actualizar"); actualizar_tec(db) ; break;
+	    case 3: printf("seleccionar"); select_tecnicos(db); break; 
+	    case 4: printf("eliminar"); eliminar_tecnico(db); break; 
+	    case 0: printf("\nSALIR...\n"); return 0; break;
+	    default: printf("Opcion no valida. \n"); break; 
+	}
+    } while (op != 0); 
 
     return 0; 
 }
@@ -501,10 +506,10 @@ int main()
 {
     sqlite3 *db; // puntero a la base de datos i guess 
     char *err_msg = 0; // mensaje de error 
-    
+    int op = -1; 
     int rc = sqlite3_open(DB_FILE, &db);
     
-    if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como error
+    if (rc != SQLITE_OK) // pues si no abre la base de datos manda esto como errornsertar
     {
         fprintf(stderr, "No se pudo abrir la base de datos: %s\n", sqlite3_errmsg(db)); 
         sqlite3_free(err_msg); // libera la memoria 
@@ -515,17 +520,19 @@ int main()
 
     
     crear_tabla(db);
-    printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros\n4) proximos 0) salir"); 
-    int op = leer_entero("\nOpcion: ");
 	
-    while (op != 0){ 
-    switch(op) {
-	case 1: func_equipos(db); break; 
-	case 2: func_tecnicos(db); break;
-	case 3: select_registros(db); break; 
-	case 4: select_proximos(db); break; 
-	default: printf("Opcion no valida. \n"); break; 
-    }}    
+    do { 
+    printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros\n4) proximos 0) salir"); 
+    op = leer_entero("\nOpcion: ");
+	switch(op) {
+	    case 1: func_equipos(db); break; 
+	    case 2: func_tecnicos(db); break;
+	    case 3: select_registros(db); break; 
+	    case 4: select_proximos(db); break;
+	    case 0: return 0; break; 
+	    default: printf("Opcion no valida. \n"); break; 
+	}
+    }  while (op != 0);   
 
     sqlite3_close(db); 
     return 0; 
