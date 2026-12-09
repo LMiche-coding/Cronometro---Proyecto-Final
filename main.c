@@ -513,17 +513,19 @@ int main()
         return 1; //"return one for sadness" 
     }
 
-    crear_tabla(db); 
-    printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros\n4) proximos"); 
+    
+    crear_tabla(db);
+    printf("\n=====MENU=====\n1) equipos 2) tecnicos 3) registros\n4) proximos 0) salir"); 
     int op = leer_entero("\nOpcion: ");
 	
+    while (op != 0){ 
     switch(op) {
 	case 1: func_equipos(db); break; 
 	case 2: func_tecnicos(db); break;
 	case 3: select_registros(db); break; 
 	case 4: select_proximos(db); break; 
 	default: printf("Opcion no valida. \n"); break; 
-    }    
+    }}    
 
     sqlite3_close(db); 
     return 0; 
